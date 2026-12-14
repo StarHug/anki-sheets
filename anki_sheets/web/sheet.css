@@ -170,6 +170,8 @@ body.nightMode #app.theme-contrast, body.night_mode #app.theme-contrast {
   transform: translateY(-1px); opacity: .55; transition: transform .12s; }
 .fold.shut .caret { transform: translateY(-1px) rotate(-90deg); }
 .fold:hover .caret { opacity: 1; }
+.foldall:not(#x) { margin-top: 10px; font-size: 12.5px; color: var(--muted) !important; }
+.foldall:hover { color: var(--ink) !important; }
 .ghead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; margin-bottom: 4px; }
 .ghead h3 { margin: 0; font-size: 12.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
 
@@ -388,7 +390,7 @@ body.nightMode #app.theme-contrast, body.night_mode #app.theme-contrast {
   body.nightMode #app#app:not(.theme-paper), body.night_mode #app#app:not(.theme-paper) {
     --ink: #16191d; --ink2: #2a3038; --muted: #5b6470; --line: #e3e6ea; --line2: #c9ced6; --accent: #1f5bd8; --accent-bg: #e4ebfa;
     --accent-ink: #17449f; --warn: #a04a00; --warn-bg: #fdebd8; --chip: #eef0f3; --on-accent: #fff; color-scheme: light; }
-  .confetti, .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
+  .confetti, .foldall:not(#x), .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
   .sum-actions, .cond, .src:not(#x), .srcc, .fatal { display: none !important; }
   .main { display: block; }
   .scroll { display: block; overflow: visible !important; padding: 0; container-type: normal; }

@@ -661,8 +661,11 @@ var Sheets = (function () {
   }
 
   // Section and deck titles fold their cards away. Folds last until IchiSheet is closed.
+  // FOLDS lists the titles on the page now, so one button (or Alt-click) can fold them all.
+  var FOLDS = [];
   function foldBtn(key, label, body) {
-    var btn = h("button", { class: "fold", type: "button", title: "Click to fold or unfold this section" },
+    var btn = h("button", { class: "fold", type: "button",
+      title: "Click to fold or unfold this section. Alt-click (Option on a Mac) does every section." },
       h("span", { class: "caret", "aria-hidden": "true" }), h("span", { text: label }));
     function show() {
       var shut = !!S.fold[key];
@@ -670,9 +673,26 @@ var Sheets = (function () {
       btn.setAttribute("aria-expanded", String(!shut));
       btn.classList.toggle("shut", shut);
     }
-    btn.addEventListener("click", function () { S.fold[key] = !S.fold[key]; show(); });
+    btn.addEventListener("click", function (e) {
+      if (e.altKey) { foldAll(!S.fold[key]); return; }
+      S.fold[key] = !S.fold[key]; show(); syncFoldAll();
+    });
+    FOLDS.push({ key: key, show: show });
     show();
     return btn;
+  }
+  function allShut() { return FOLDS.length > 0 && FOLDS.every(function (f) { return S.fold[f.key]; }); }
+  function foldAll(shut) {
+    FOLDS.forEach(function (f) { S.fold[f.key] = shut; f.show(); });
+    syncFoldAll();
+  }
+  function syncFoldAll() {
+    var b = document.getElementById("foldall");
+    if (!b) return;
+    var shut = allShut();
+    b.lastChild.textContent = shut ? "Unfold all" : "Fold all";
+    b.classList.toggle("shut", shut);
+    b.title = shut ? "Open every section" : "Fold every section down to its title";
   }
 
   // ---------------------------------------------------------------- sheet
@@ -761,6 +781,7 @@ var Sheets = (function () {
   function renderSheet(keepScroll) {
     var page = app.querySelector(".page"), d = S.data, scroller = app.querySelector(".scroll");
     var top = scroller.scrollTop;
+    FOLDS = [];
     if (S.home) {
       put(page, [h("div", { class: "head" }, brand(),
         h("div", { class: "meta", text: "Pick a deck on the left to read it as one page." })),
@@ -806,8 +827,14 @@ var Sheets = (function () {
       sec.appendChild(dbody);
       kids.push(sec);
     });
+    if (FOLDS.length > 1) {
+      kids[0].appendChild(h("button", { class: "fold foldall", id: "foldall", type: "button",
+        onclick: function () { foldAll(!allShut()); } },
+        h("span", { class: "caret", "aria-hidden": "true" }), h("span", {})));
+    }
     kids.push(h("div", { class: "empty", id: "nomatch", hidden: true, text: "Nothing to show: every row is filtered out or ticked." }));
     put(page, kids);
+    syncFoldAll();
     renderTickBar();
     applyFilter();
     scroller.scrollTop = keepScroll ? top : 0;

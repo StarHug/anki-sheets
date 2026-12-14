@@ -78,6 +78,8 @@ Thank you!
 
 **Changelog**
 
+1.2.1: Fold all / Unfold all button under the sheet title. Alt-click (Option on a Mac) any section title to fold or unfold every section at once.
+
 1.2.0: Cover answers now works in Compact too (it is a switch next to Read and Compact). Click the logo for an About card. Optional Confetti mode in View: a little burst when you reveal an answer, off by default. The note at the bottom of the View panel is quieter. If Anki has updated IchiSheet but not been restarted yet, you now get a "restart Anki" note instead of an error window.
 
 1.1.0: new name. Sheets is now IchiSheet ("ichi" is Japanese for "one": your whole deck on one sheet). Nothing else changes; find it under Tools → IchiSheet.
