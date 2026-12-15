@@ -1,6 +1,6 @@
 var Sheets = (function () {
   var VIEW_DEFAULTS = { ticks: false, hideTicked: false, density: "comfortable", emphasis: "question",
-                        theme: "anki", notesOpen: false, split: null, side: null, page: null, confetti: false };
+                        theme: "anki", notesOpen: false, split: null, side: null, page: null, confetti: false, testShuffle: true, reviewCounts: false };
   var S = { tree: [], deck: null, scope: "all", mode: "read", groups: {}, limit: null,
             filter: "", deckFilter: "", open: {}, data: null, view: Object.assign({}, VIEW_DEFAULTS), viewOpen: false,
             ai: { enabled: false, ready: false, never_send_decks: [], max_cards: 200 },
@@ -390,6 +390,9 @@ var Sheets = (function () {
       checkV("confetti", "Confetti", "v-confetti",
         "A little burst of confetti when you reveal an answer in Cover answers, and a bigger one for the last answer on the sheet.",
         function () {}),
+      checkV("reviewCounts", "Review in Anki counts", "v-reviewcounts",
+        "Review in Anki opens a section's cards in Anki's own reviewer. Normally that is practice only. Tick this to make those answers count toward scheduling, like a normal review.",
+        function () { renderBar(); renderSheet(true); }),
       h("div", { class: "vrow", title: "If the wrong part of a card shows as the answer, choose here which field is the question and which is the answer" },
         h("span", { text: "Card fields" }),
         h("button", { class: "btn small", type: "button", id: "fields", disabled: !(S.data && S.data.note_types && S.data.note_types.length),
@@ -549,6 +552,142 @@ var Sheets = (function () {
     box.focus();
   }
 
+
+  // ---------------------------------------------------------------- self-test
+
+  // A quick flashcard run over the cards under one heading, without leaving the sheet.
+  // It only reads what is already on the page: nothing is sent to Anki's scheduler.
+  var TEST_TIP = "Quiz yourself on these cards, right here. Does not change scheduling";
+  function shownRows(scope, rows) {
+    var seen = {};
+    scope.querySelectorAll(".row").forEach(function (el) { if (!el.hidden) seen[el.getAttribute("data-nid")] = true; });
+    return rows.filter(function (r) { return seen[r.nid]; });
+  }
+  function testBtn(label, getRows) {
+    return h("button", { class: "btn small testbtn", type: "button", title: TEST_TIP,
+      onclick: function (e) { e.stopPropagation(); openTest(label, getRows()); } }, "Test");
+  }
+  // The same cards in Anki's own reviewer. Anki needs a temporary filtered deck for that;
+  // the add-on makes it, opens the reviewer, and removes it when the review ends.
+  function reviewTip() {
+    return "Review these cards in Anki's own reviewer, then come back here. " + (S.view.reviewCounts
+      ? "Your answers count toward scheduling (change this in View)"
+      : "Practice only: your schedule does not change (change this in View)");
+  }
+  function reviewInAnki(rows) {
+    if (!rows.length) return;
+    call("review", { nids: rows.map(function (r) { return r.nid; }), reschedule: !!S.view.reviewCounts });
+  }
+  function reviewBtn(getRows) {
+    return h("button", { class: "btn small testbtn revbtn", type: "button", title: reviewTip(),
+      onclick: function (e) { e.stopPropagation(); reviewInAnki(getRows()); } }, "Review in Anki");
+  }
+  function openTest(label, rows) {
+    if (!rows.length || app.querySelector(".test")) return;
+    var opener = document.activeElement;
+    var order = [], at = 0, missed = [], revealed = false, done = false, card = null;
+    var count = h("span", { class: "test-count" }), fill = h("i", {});
+    var body = h("div", { class: "test-body" }), foot = h("div", { class: "modal-foot test-foot" }), keys = h("div", { class: "test-keys" });
+    var shuffle = h("button", { class: "btn small", type: "button", id: "test-shuffle", title: "Mix the order of the cards, or keep the order of the sheet",
+      onclick: function () { S.view.testShuffle = !S.view.testShuffle; save(); start(rows); } });
+    var modal = h("div", { class: "modal test", role: "dialog", "aria-modal": "true", "aria-labelledby": "test-title", tabindex: "-1" },
+      h("div", { class: "test-head" },
+        h("h2", { id: "test-title", text: "Test: " + label }), count, shuffle,
+        h("button", { class: "x", type: "button", id: "test-close", "aria-label": "Back to the sheet", title: "Back to the sheet (Esc)", onclick: close }, "✕")),
+      h("div", { class: "test-bar" }, fill), body, foot, keys);
+    var overlay = h("div", { class: "overlay", onclick: function (e) { if (e.target === overlay) close(); }, onkeydown: onKey }, modal);
+
+    function close() {
+      overlay.remove();
+      // back on the sheet, mark what was missed so it is easy to reread
+      if (missed.length) highlight(missed.map(function (r) { return r.nid; }));
+      else if (opener && opener.focus) opener.focus();
+    }
+    function start(list) {
+      order = list.slice();
+      if (S.view.testShuffle) {
+        for (var k = order.length - 1; k > 0; k--) {
+          var j = Math.floor(Math.random() * (k + 1)), t = order[k];
+          order[k] = order[j]; order[j] = t;
+        }
+      }
+      shuffle.textContent = S.view.testShuffle ? "Shuffle: on" : "Shuffle: off";
+      shuffle.classList.toggle("on", !!S.view.testShuffle);
+      at = 0; missed = []; done = false;
+      show();
+    }
+    function show() {
+      var r = order[at];
+      revealed = false;
+      count.textContent = (at + 1) + " of " + order.length;
+      fill.style.width = (at / order.length * 100) + "%";
+      var details = r.details.map(function (d) {
+        return h("div", { class: "det" }, h("span", { text: d.label + " · " }), h("div", { card: d.html }));
+      });
+      var extra = r.extra ? h("div", { class: "extra", card: r.extra.html }) : null;
+      var answer = h("div", { class: "test-a", hidden: true }, r.kind === "cloze" ? null : h("div", { class: "ans", card: r.answer }), details, extra);
+      card = h("div", { class: "test-card " + r.kind, onclick: function (e) {
+          var t = e.target, snd = t.closest(".snd");
+          if (snd) { call("play", { file: snd.getAttribute("data-snd") }); return; }
+          if (t.tagName === "IMG" && revealed) { openImage(t.currentSrc || t.src, t.alt); return; }
+          if (!revealed && !t.closest("a")) reveal();
+        } },
+        h("div", { class: "test-q", card: r.kind === "cloze" ? r.text : r.prompt }), answer);
+      card.answer = answer;
+      card.empty = !answer.textContent.trim() && !answer.querySelector("img, .snd");
+      put(body, [card]);
+      put(foot, [h("button", { class: "btn primary", type: "button", id: "test-show", onclick: reveal }, "Show answer")]);
+      keys.textContent = "Space shows the answer";
+      typesetMath(body);
+      modal.focus();
+    }
+    function reveal() {
+      if (revealed || done) return;
+      revealed = true;
+      card.classList.add("shown");
+      card.answer.hidden = card.empty;
+      put(foot, [
+        h("button", { class: "btn", type: "button", id: "test-miss", onclick: function () { mark(false); } }, "Missed it"),
+        h("button", { class: "btn primary", type: "button", id: "test-got", onclick: function () { mark(true); } }, "Got it")]);
+      keys.textContent = "1 or ← missed it · 2, → or Space got it";
+      modal.focus();
+    }
+    function mark(got) {
+      if (!revealed || done) return;
+      if (!got) missed.push(order[at]);
+      at += 1;
+      if (at < order.length) show(); else finish();
+    }
+    function finish() {
+      done = true;
+      var total = order.length, right = total - missed.length, again = missed.slice();
+      count.textContent = "Done";
+      fill.style.width = "100%";
+      put(body, [h("div", { class: "test-end" },
+        h("div", { class: "test-score", id: "test-score", text: right + " of " + total }),
+        h("p", { text: missed.length ? "The " + (missed.length === 1 ? "card" : plural(missed.length, "card")) + " you missed " +
+          (missed.length === 1 ? "is" : "are") + " marked on the sheet when you go back." : "You got every card." }),
+        h("p", { class: "test-small", text: "This was practice only. Your Anki schedule has not changed." }))]);
+      put(foot, [
+        h("button", { class: "btn", type: "button", id: "test-again",
+          onclick: function () { start(again.length ? again : rows); } }, again.length ? "Test the " + again.length + " missed again" : "Test again"),
+        h("button", { class: "btn primary", type: "button", id: "test-back", onclick: close }, "Back to the sheet")]);
+      keys.textContent = "";
+      if (!missed.length && S.view.confetti) confetti(window.innerWidth / 2, window.innerHeight / 3, 70);
+      document.getElementById("test-back").focus();
+    }
+    function onKey(e) {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (done || e.altKey || e.ctrlKey || e.metaKey) return;
+      var k = e.key;
+      if (k === " " || k === "Enter") { e.preventDefault(); if (revealed) mark(true); else reveal(); }
+      else if (revealed && (k === "1" || k === "ArrowLeft")) { e.preventDefault(); mark(false); }
+      else if (revealed && (k === "2" || k === "ArrowRight")) { e.preventDefault(); mark(true); }
+    }
+    app.appendChild(overlay);
+    start(rows);
+  }
+
   // ---------------------------------------------------------------- condense
 
   function condKey(deck, g) { return deck.id + "|" + (deck.grouped_by || "") + "|" + g.key; }
@@ -656,7 +795,10 @@ var Sheets = (function () {
       g.summary ? summaryEl(deck, g) : null,
       h("div", { class: "rows" }, g.rows.map(function (r) { return rowEl(r, deck); })));
     return h("div", { class: "group" },
-      h("div", { class: "ghead" }, g.name ? h("h3", {}, foldBtn("g" + condKey(deck, g), g.name, body)) : h("span", {}), action),
+      h("div", { class: "ghead" }, g.name ? h("h3", {}, foldBtn("g" + condKey(deck, g), g.name, body)) : h("span", {}),
+        h("div", { class: "gacts" }, action,
+          g.name ? testBtn(g.name, function () { return shownRows(body, g.rows); }) : null,
+          g.name ? reviewBtn(function () { return shownRows(body, g.rows); }) : null)),
       body);
   }
 
@@ -821,7 +963,14 @@ var Sheets = (function () {
       if (!single) {
         sec.appendChild(h("header", {}, h("h2", {}, foldBtn("d" + deck.id, deck.short, dbody)),
           h("span", { text: (deck.parents.length ? deck.parents.join(" › ") + " · " : "") + plural(deck.count, "note") }),
-          deck.private && S.ai.enabled ? h("span", { class: "badge lock", text: "never sent to AI" }) : null));
+          deck.private && S.ai.enabled ? h("span", { class: "badge lock", text: "never sent to AI" }) : null,
+          (function () {
+            function rows() {
+              var all = []; deck.groups.forEach(function (g) { all = all.concat(g.rows); });
+              return shownRows(dbody, all);
+            }
+            return h("span", { class: "gacts hacts" }, testBtn(deck.short, rows), reviewBtn(rows));
+          })()));
       }
       deck.groups.forEach(function (g) { dbody.appendChild(groupEl(deck, g)); });
       sec.appendChild(dbody);
@@ -1136,7 +1285,12 @@ var Sheets = (function () {
     put(bar, [
       seg(SCOPES, "scope", "Which cards", function (v) { S.scope = v; S.limit = null; S.maxChars = null; save(); renderBar(); load(); }),
       seg(MODES, "mode", "View mode", setMode),
-      cover, reveal, filter,
+      cover, reveal,
+      !S.home && S.data && !S.data.__error && S.data.total ? h("button", { class: "btn", type: "button", id: "test", title: TEST_TIP,
+        onclick: function () { openTest(title(), shownRows(app.querySelector(".page"), allRows())); } }, "Test") : null,
+      !S.home && S.data && !S.data.__error && S.data.total ? h("button", { class: "btn", type: "button", id: "review", title: reviewTip(),
+        onclick: function () { reviewInAnki(shownRows(app.querySelector(".page"), allRows())); } }, "Review in Anki") : null,
+      filter,
       h("button", { class: "btn" + (S.viewOpen ? " on" : ""), type: "button", id: "view", "aria-expanded": String(S.viewOpen),
         title: "Layout options: sections, spacing, emphasis, theme, notes and review ticks",
         onclick: function () { S.viewOpen = !S.viewOpen; renderView(); renderBar(); } }, "View"),

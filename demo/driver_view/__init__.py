@@ -151,6 +151,7 @@ class Driver:
         yield 2000
         notes_before = mw.col.note_count()
         cards_before = mw.col.db.all("select id, mod, due, ivl, reps, lapses from cards")
+        decks_before = sorted(d.name for d in mw.col.decks.all_names_and_ids())
         col_mod = mw.col.db.scalar("select mod from col")
         next(a for a in mw.form.menuTools.actions() if a.text() == "IchiSheet").trigger()
         yield 500
@@ -232,6 +233,93 @@ class Driver:
         yield from self.click("#foldall", 500)
         self.dlg.web.grab().save(os.path.join(os.environ.get("SHEETS_DEMO_OUT", "/tmp"), "fold-all.png"))
         yield from self.click("#foldall", 500)
+        # self-test, from the toolbar: 3 cards on this sheet
+        T = ("JSON.stringify((function(){var m=document.querySelector('.modal.test'); if(!m) return null;"
+             "var a=m.querySelector('.test-a'), q=function(x){var e=m.querySelector(x); return e?e.textContent:null};"
+             "return {title:q('#test-title'), count:q('.test-count'), answer: a ? !a.hidden : null, show: !!m.querySelector('#test-show'),"
+             "got: !!m.querySelector('#test-got'), score:q('#test-score'), again:q('#test-again')};})())")
+        def shot(name):
+            self.dlg.web.grab().save(os.path.join(OUT, name + ".png"))
+        yield from self.click("#test", 600)
+        t0 = json.loads((yield from self.js(T)))
+        shot("test-1-question")
+        log("Test opens a flashcard run on the sheet with the answer hidden",
+            t0 and t0["title"] == "Test: Spelling" and t0["count"] == "1 of 3" and t0["answer"] is False and t0["show"], t0)
+        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 400
+        t1 = json.loads((yield from self.js(T)))
+        shot("test-2-answer")
+        log("Space shows the answer and the Missed it / Got it buttons", t1["answer"] is True and t1["got"] and not t1["show"], t1)
+        QTest.keyClick(self.target, "1"); yield 400
+        t2 = json.loads((yield from self.js(T)))
+        yield from self.click("#test-show", 300)
+        yield from self.click("#test-got", 300)
+        t3 = json.loads((yield from self.js(T)))
+        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 300
+        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 500
+        t4 = json.loads((yield from self.js(T)))
+        shot("test-3-score")
+        log("marking cards by key and by button moves through them and gives a score",
+            t2["count"] == "2 of 3" and t2["answer"] is False and t3["count"] == "3 of 3" and t4["score"] == "2 of 3"
+            and t4["again"] == "Test the 1 missed again", [t2, t3, t4])
+        yield from self.click("#test-again", 400)
+        t5 = json.loads((yield from self.js(T)))
+        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 300
+        QTest.keyClick(self.target, Qt.Key.Key_Left); yield 400
+        t6 = json.loads((yield from self.js(T)))
+        yield from self.click("#test-back", 600)
+        gone = yield from self.js("!document.querySelector('.modal.test')")
+        hits = yield from self.js("document.querySelectorAll('.row.hit').length")
+        log("the missed card can be retried, and is marked on the sheet after going back",
+            t5["count"] == "1 of 1" and t6["score"] == "0 of 1" and gone and hits == 1, [t5, t6, gone, hits])
+        yield from self.click(".ghead .testbtn", 500)
+        t7 = json.loads((yield from self.js(T)))
+        n = yield from self.js("document.querySelector('.group').querySelectorAll('.row').length")
+        yield from self.click("#test-shuffle", 400)
+        sh = yield from self.js("Sheets.state.view.testShuffle")
+        yield from self.click("#test-shuffle", 400)
+        QTest.keyClick(self.target, Qt.Key.Key_Escape); yield 400
+        gone = yield from self.js("!document.querySelector('.modal.test')")
+        log("a section's Test button runs only that section; Esc goes back to the sheet",
+            t7["title"].startswith("Test: ") and t7["title"] != "Test: Spelling" and t7["count"] == "1 of %d" % n and sh is False and gone, [t7, n, sh, gone])
+        log("no card, note or collection change up to here (before Review in Anki)",
+            cards_before == mw.col.db.all("select id, mod, due, ivl, reps, lapses from cards")
+            and mw.col.note_count() == notes_before and col_mod == mw.col.db.scalar("select mod from col"))
+        # Review in Anki: a temporary filtered deck, Anki's reviewer, then back to the sheet
+        nids = json.loads((yield from self.js("JSON.stringify([].map.call(document.querySelector('.group').querySelectorAll('.row'), function(r){return +r.getAttribute('data-nid')}))")))
+        Q = "select id, did, odid, type, queue, due, ivl, reps from cards where nid in (%s) order by id" % ",".join(map(str, nids))
+        before = mw.col.db.all(Q)
+        home = mw.col.decks.get_current_id()
+        yield from self.click(".ghead .revbtn", 1500)
+        cur = mw.col.decks.current()
+        inside = mw.col.db.scalar("select count() from cards where did = ?", cur["id"])
+        self.dlg.web.grab()
+        mw.grab().save(os.path.join(OUT, "review-in-anki.png"))
+        log("Review in Anki opens Anki's reviewer on a temporary deck holding just that section's cards",
+            mw.state == "review" and cur.get("dyn") and cur["name"] == "IchiSheet review" and inside == len(before) and not cur.get("resched"),
+            [mw.state, cur["name"], cur.get("dyn"), inside, len(before), cur.get("resched")])
+        for _ in range(len(before) + 2):
+            if mw.state != "review" or not mw.reviewer.card:
+                break
+            mw.reviewer._showAnswer(); yield 300
+            mw.reviewer._answerCard(3); yield 700
+        yield 1200
+        names = [d.name for d in mw.col.decks.all_names_and_ids()]
+        after = mw.col.db.all(Q)
+        log("finishing the review removes the temporary deck, returns to the sheet and leaves scheduling unchanged",
+            mw.state == "deckBrowser" and "IchiSheet review" not in names and after == before and not mw.pm.profile.get("ankiSheetsReview")
+            and self.dlg.isVisible() and mw.col.decks.get_current_id() == home,
+            [mw.state, names[-3:], after == before, mw.pm.profile.get("ankiSheetsReview"), self.dlg.isVisible()])
+        yield from self.click("#review", 1500)
+        st = mw.state
+        mw.moveToState("deckBrowser"); yield 1200
+        names = [d.name for d in mw.col.decks.all_names_and_ids()]
+        log("leaving the reviewer part-way also removes the temporary deck and puts the cards back",
+            st == "review" and "IchiSheet review" not in names and mw.col.db.all(Q) == before
+            and not mw.col.db.scalar("select count() from cards where odid != 0"), [st, names[-3:]])
+        self.dlg.activateWindow(); self.dlg.raise_()
+        yield 700
+        yield from self.js("document.querySelector('.scroll').scrollTop = 0; 1")
+        yield 300
         P = "Math.round(document.querySelector('.pagewrap').getBoundingClientRect().width)"
         p0 = yield from self.js(P)
         yield from self.drag(".pagegrip", -200, cursor=False)
@@ -494,9 +582,14 @@ class Driver:
         log("view choices are remembered for next time",
             view.get("theme") == "paper" and view.get("emphasis") == "tint" and view.get("density") == "tight"
             and view.get("ticks") is False and str(view.get("split")) + "%" == kept, [view, kept])
-        log("no card, note or collection change during any of this",
-            cards_before == mw.col.db.all("select id, mod, due, ivl, reps, lapses from cards")
-            and mw.col.note_count() == notes_before and col_mod == mw.col.db.scalar("select mod from col"))
+        # Review in Anki moves cards through a temporary deck, so their "modified" stamp changes; scheduling must not
+        log("no card's scheduling, deck or count changed during any of this, and no deck was left behind",
+            [[c[0], c[2], c[3], c[4], c[5]] for c in cards_before] == [list(c) for c in mw.col.db.all("select id, due, ivl, reps, lapses from cards")]
+            and mw.col.note_count() == notes_before and decks_before == sorted(d.name for d in mw.col.decks.all_names_and_ids())
+            and not mw.col.db.scalar("select count() from cards where odid != 0"),
+            [[x for x in zip([(c[0], c[2], c[3], c[4], c[5]) for c in cards_before], mw.col.db.all("select id, due, ivl, reps, lapses from cards")) if list(x[0]) != list(x[1])][:5],
+             mw.col.note_count() == notes_before, sorted(set(decks_before) ^ set(d.name for d in mw.col.decks.all_names_and_ids())),
+             mw.col.db.scalar("select count() from cards where odid != 0")])
         mark("end")
         yield 1200
         mw.unloadProfileAndExit()

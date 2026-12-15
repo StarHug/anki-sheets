@@ -232,6 +232,14 @@ class SheetDialog(QDialog):
         mw.activateWindow()
         mw.raise_()
 
+    def cmd_review(self, arg: dict) -> dict:
+        """Review the given notes in Anki's own reviewer, through a temporary filtered deck."""
+        from . import review
+        problem = review.start(arg.get("nids") or [], bool(arg.get("reschedule")))
+        if problem:
+            tooltip(problem, period=6000, parent=self)
+        return {"ok": not problem}
+
     LINKS = {
         "rate": "https://ankiweb.net/shared/info/2018832541",
         "issues": "https://github.com/StarHug/anki-sheets/issues",

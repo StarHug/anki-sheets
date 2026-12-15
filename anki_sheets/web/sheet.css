@@ -384,13 +384,42 @@ body.nightMode #app.theme-contrast, body.night_mode #app.theme-contrast {
 /* ---------- print / Export PDF ----------
    Kept last so it wins over the screen rules above. Scrolling boxes cannot be split across pages,
    so on paper nothing scrolls: every box shows all of its content and rows may break between pages. */
+/* self-test */
+.gacts { display: flex; align-items: center; gap: 8px; }
+.deck > header .hacts { margin-left: auto; }
+.testbtn:not(#x) { color: var(--muted) !important; }
+.testbtn:hover:not(#x) { color: var(--ink) !important; }
+.modal.test { max-width: 680px; margin-top: 5vh; gap: 12px; }
+.modal.test:focus, .modal.test:focus-visible { outline: none !important; }
+.test-head { display: flex; align-items: center; gap: 10px; }
+.test-head h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.test-count { color: var(--muted); font-size: 13.5px; white-space: nowrap; }
+.test-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.test-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+.test-card { display: flex; flex-direction: column; gap: 14px; min-height: 170px; padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }
+.test-card.shown { cursor: auto; }
+.test-q { font-size: 1.12em; font-weight: 600; }
+.test-card.cloze .test-q { font-weight: 400; }
+.test-a { padding-top: 14px; border-top: 1px solid var(--line); }
+.test-card :is(h1, h2, h3, h4) { font-size: 1.12em; margin: .4em 0; }
+.test-card img { max-width: 100%; max-height: 340px; height: auto; border-radius: 6px; }
+.test-card.shown img { cursor: zoom-in; }
+.test-card.cloze:not(.shown) .cz { color: transparent; background: var(--line2); user-select: none; }
+.test-card.cloze:not(.shown) .cz img { visibility: hidden; }
+.test-foot { justify-content: center; }
+.test-foot .btn:not(#x) { min-width: 132px; }
+.test-keys { min-height: 16px; text-align: center; color: var(--muted); font-size: 12px; }
+.test-end { padding: 22px 0 8px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.test-score { font-size: 36px; font-weight: 700; line-height: 1.1; }
+.test-small { color: var(--muted); font-size: 12.5px; }
+
 @media print {
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
   #app#app { display: block; height: auto; --bg: #fff; --surface: #fff; }
   body.nightMode #app#app:not(.theme-paper), body.night_mode #app#app:not(.theme-paper) {
     --ink: #16191d; --ink2: #2a3038; --muted: #5b6470; --line: #e3e6ea; --line2: #c9ced6; --accent: #1f5bd8; --accent-bg: #e4ebfa;
     --accent-ink: #17449f; --warn: #a04a00; --warn-bg: #fdebd8; --chip: #eef0f3; --on-accent: #fff; color-scheme: light; }
-  .confetti, .foldall:not(#x), .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
+  .confetti, .testbtn:not(#x), .foldall:not(#x), .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
   .sum-actions, .cond, .src:not(#x), .srcc, .fatal { display: none !important; }
   .main { display: block; }
   .scroll { display: block; overflow: visible !important; padding: 0; container-type: normal; }

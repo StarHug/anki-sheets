@@ -14,6 +14,7 @@ if mw is not None:
     from aqt.qt import QAction, QKeySequence
 
     from .dialog import open_sheet, close_sheet
+    from . import review
 
     def _menu() -> None:
         action = QAction("IchiSheet", mw)
@@ -28,3 +29,4 @@ if mw is not None:
     _menu()
     gui_hooks.deck_browser_will_show_options_menu.append(_deck_menu)
     gui_hooks.profile_will_close.append(close_sheet)
+    review.setup()

@@ -78,6 +78,8 @@ Thank you!
 
 **Changelog**
 
+1.3.0: Test yourself without leaving the sheet. A Test button on every deck and section heading (and in the toolbar) flips through those cards one at a time: Space shows the answer, then Got it or Missed it. You get a score, can retry the missed cards, and they are marked on the sheet when you go back. It is practice only and never changes scheduling. Review in Anki, next to it, opens the same cards in Anki's own reviewer through a temporary deck that is removed afterwards; it is practice only unless you tick "Review in Anki counts" in View.
+
 1.2.1: Fold all / Unfold all button under the sheet title. Alt-click (Option on a Mac) any section title to fold or unfold every section at once.
 
 1.2.0: Cover answers now works in Compact too (it is a switch next to Read and Compact). Click the logo for an About card. Optional Confetti mode in View: a little burst when you reveal an answer, off by default. The note at the bottom of the View panel is quieter. If Anki has updated IchiSheet but not been restarted yet, you now get a "restart Anki" note instead of an error window.
