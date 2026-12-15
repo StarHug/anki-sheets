@@ -522,7 +522,18 @@ var Sheets = (function () {
     setTimeout(function () { box.remove(); }, big ? 2200 : 1300);
   }
 
-  function highlight(nids) {
+  // Tints rows on the sheet: the sources of an AI answer, or (missed = true) the cards missed in a Test.
+  function syncMissed() {
+    var el = document.getElementById("missed");
+    if (!el) return;
+    el.hidden = !S.missedN;
+    if (!S.missedN) return;
+    put(el, [h("span", { text: "The " + plural(S.missedN, "card") + " you missed in your last test " + (S.missedN === 1 ? "is" : "are") + " tinted blue. " }),
+      h("button", { class: "linkbtn", type: "button", id: "missed-clear", title: "Remove the blue tint", onclick: function () { highlight([]); } }, "Clear")]);
+  }
+  function highlight(nids, missed) {
+    S.missedN = missed ? nids.length : 0;
+    syncMissed();
     app.querySelectorAll(".row.hit").forEach(function (r) { r.classList.remove("hit"); });
     var first = null;
     nids.forEach(function (nid) {
@@ -584,6 +595,7 @@ var Sheets = (function () {
   }
   function openTest(label, rows) {
     if (!rows.length || app.querySelector(".test")) return;
+    highlight([]);  // a new test starts clean: drop the tint from the last one
     var opener = document.activeElement;
     var order = [], at = 0, missed = [], revealed = false, done = false, card = null;
     var count = h("span", { class: "test-count" }), fill = h("i", {});
@@ -600,7 +612,7 @@ var Sheets = (function () {
     function close() {
       overlay.remove();
       // back on the sheet, mark what was missed so it is easy to reread
-      if (missed.length) highlight(missed.map(function (r) { return r.nid; }));
+      if (missed.length) highlight(missed.map(function (r) { return r.nid; }), true);
       else if (opener && opener.focus) opener.focus();
     }
     function start(list) {
@@ -637,7 +649,7 @@ var Sheets = (function () {
       card.empty = !answer.textContent.trim() && !answer.querySelector("img, .snd");
       put(body, [card]);
       put(foot, [h("button", { class: "btn primary", type: "button", id: "test-show", onclick: reveal }, "Show answer")]);
-      keys.textContent = "Space shows the answer";
+      keys.textContent = "Space or 2 shows the answer";
       typesetMath(body);
       modal.focus();
     }
@@ -681,6 +693,7 @@ var Sheets = (function () {
       if (done || e.altKey || e.ctrlKey || e.metaKey) return;
       var k = e.key;
       if (k === " " || k === "Enter") { e.preventDefault(); if (revealed) mark(true); else reveal(); }
+      else if (!revealed && k === "2") { e.preventDefault(); reveal(); }
       else if (revealed && (k === "1" || k === "ArrowLeft")) { e.preventDefault(); mark(false); }
       else if (revealed && (k === "2" || k === "ArrowRight")) { e.preventDefault(); mark(true); }
     }
@@ -942,8 +955,14 @@ var Sheets = (function () {
     var loadedIn = d.ms != null ? "Read from Anki in " + (d.ms / 1000).toFixed(1) + "s" : null;
     var meta = plural(d.total, "note") + (d.scope === "all" ? "" : " · " + scopeName.toLowerCase()) +
       " · reading here does not change scheduling";
+    function sheetRows() { return shownRows(page, allRows()); }
+    var tb = d.total ? testBtn(title(), sheetRows) : null, rb = d.total ? reviewBtn(sheetRows) : null;
+    if (tb) { tb.id = "test"; rb.id = "review"; }
+    S.missedN = 0;
     var kids = [h("div", { class: "head" },
-      h("h1", { text: title() }), h("div", { class: "meta", text: meta, title: loadedIn }),
+      h("div", { class: "headrow" }, h("h1", { text: title() }), tb ? h("div", { class: "gacts" }, tb, rb) : null),
+      h("div", { class: "meta", text: meta, title: loadedIn }),
+      h("div", { class: "missed", id: "missed", hidden: true }),
       S.view.ticks && d.total ? h("div", { class: "tickbar" }) : null)];
     if (d.shown < d.total) {
       kids.push(h("div", { class: "notice" },
@@ -1285,12 +1304,7 @@ var Sheets = (function () {
     put(bar, [
       seg(SCOPES, "scope", "Which cards", function (v) { S.scope = v; S.limit = null; S.maxChars = null; save(); renderBar(); load(); }),
       seg(MODES, "mode", "View mode", setMode),
-      cover, reveal,
-      !S.home && S.data && !S.data.__error && S.data.total ? h("button", { class: "btn", type: "button", id: "test", title: TEST_TIP,
-        onclick: function () { openTest(title(), shownRows(app.querySelector(".page"), allRows())); } }, "Test") : null,
-      !S.home && S.data && !S.data.__error && S.data.total ? h("button", { class: "btn", type: "button", id: "review", title: reviewTip(),
-        onclick: function () { reviewInAnki(shownRows(app.querySelector(".page"), allRows())); } }, "Review in Anki") : null,
-      filter,
+      cover, reveal, filter,
       h("button", { class: "btn" + (S.viewOpen ? " on" : ""), type: "button", id: "view", "aria-expanded": String(S.viewOpen),
         title: "Layout options: sections, spacing, emphasis, theme, notes and review ticks",
         onclick: function () { S.viewOpen = !S.viewOpen; renderView(); renderBar(); } }, "View"),

@@ -254,8 +254,10 @@ class Driver:
         yield from self.click("#test-show", 300)
         yield from self.click("#test-got", 300)
         t3 = json.loads((yield from self.js(T)))
-        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 300
-        QTest.keyClick(self.target, Qt.Key.Key_Space); yield 500
+        QTest.keyClick(self.target, "2"); yield 300
+        t3b = json.loads((yield from self.js(T)))
+        log("2 also shows the answer, so 1 and 2 are enough to run a test", t3b["answer"] is True and t3b["count"] == "3 of 3", t3b)
+        QTest.keyClick(self.target, "2"); yield 500
         t4 = json.loads((yield from self.js(T)))
         shot("test-3-score")
         log("marking cards by key and by button moves through them and gives a score",
@@ -271,6 +273,12 @@ class Driver:
         hits = yield from self.js("document.querySelectorAll('.row.hit').length")
         log("the missed card can be retried, and is marked on the sheet after going back",
             t5["count"] == "1 of 1" and t6["score"] == "0 of 1" and gone and hits == 1, [t5, t6, gone, hits])
+        note = yield from self.js("(function(){var e=document.getElementById('missed'); return e.hidden ? '' : e.textContent})()")
+        side = yield from self.js("(function(){var h=document.querySelector('.headrow h1').getBoundingClientRect(), t=document.getElementById('test').getBoundingClientRect(); return t.left > h.left && Math.abs((t.top+t.bottom)/2-(h.top+h.bottom)/2) < 12 && !document.querySelector('.bar #test, .bar #review')})()")
+        yield from self.click("#missed-clear", 400)
+        cleared = yield from self.js("document.querySelectorAll('.row.hit').length === 0 && document.getElementById('missed').hidden")
+        log("a note under the title explains the blue tint and Clear removes it; Test sits beside the sheet title",
+            note.startswith("The 1 card you missed in your last test is tinted blue.") and cleared and side, [note, cleared, side])
         yield from self.click(".ghead .testbtn", 500)
         t7 = json.loads((yield from self.js(T)))
         n = yield from self.js("document.querySelector('.group').querySelectorAll('.row').length")

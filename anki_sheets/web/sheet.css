@@ -385,6 +385,10 @@ body.nightMode #app.theme-contrast, body.night_mode #app.theme-contrast {
    Kept last so it wins over the screen rules above. Scrolling boxes cannot be split across pages,
    so on paper nothing scrolls: every box shows all of its content and rows may break between pages. */
 /* self-test */
+.headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.headrow h1 { min-width: 0; }
+.missed { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.linkbtn:not(#x) { padding: 0 !important; border: 0 !important; background: none !important; color: var(--accent) !important; text-decoration: underline; font-size: inherit; height: auto !important; }
 .gacts { display: flex; align-items: center; gap: 8px; }
 .deck > header .hacts { margin-left: auto; }
 .testbtn:not(#x) { color: var(--muted) !important; }
@@ -419,7 +423,7 @@ body.nightMode #app.theme-contrast, body.night_mode #app.theme-contrast {
   body.nightMode #app#app:not(.theme-paper), body.night_mode #app#app:not(.theme-paper) {
     --ink: #16191d; --ink2: #2a3038; --muted: #5b6470; --line: #e3e6ea; --line2: #c9ced6; --accent: #1f5bd8; --accent-bg: #e4ebfa;
     --accent-ink: #17449f; --warn: #a04a00; --warn-bg: #fdebd8; --chip: #eef0f3; --on-accent: #fff; color-scheme: light; }
-  .confetti, .testbtn:not(#x), .foldall:not(#x), .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
+  .confetti, .missed, .testbtn:not(#x), .foldall:not(#x), .fold .caret, .side, .sidegrip, .pagegrip, .bar, .edit:not(#x), .chip:not(#x), .notice, .snd, .ask, .overlay, .lightbox, .viewpanel, .viewveil, .tickbar,
   .sum-actions, .cond, .src:not(#x), .srcc, .fatal { display: none !important; }
   .main { display: block; }
   .scroll { display: block; overflow: visible !important; padding: 0; container-type: normal; }

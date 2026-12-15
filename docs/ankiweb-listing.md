@@ -78,6 +78,8 @@ Thank you!
 
 **Changelog**
 
+1.3.1: Test and Review in Anki for the whole sheet now sit beside the sheet title, like the ones on each heading. A note under the title says what the blue tint means after a test (the cards you missed), with a Clear link; a new test clears the old tint. In a test, 2 shows the answer as well as Space, so 1 and 2 are all you need.
+
 1.3.0: Test yourself without leaving the sheet. A Test button on every deck and section heading (and in the toolbar) flips through those cards one at a time: Space shows the answer, then Got it or Missed it. You get a score, can retry the missed cards, and they are marked on the sheet when you go back. It is practice only and never changes scheduling. Review in Anki, next to it, opens the same cards in Anki's own reviewer through a temporary deck that is removed afterwards; it is practice only unless you tick "Review in Anki counts" in View.
 
 1.2.1: Fold all / Unfold all button under the sheet title. Alt-click (Option on a Mac) any section title to fold or unfold every section at once.
